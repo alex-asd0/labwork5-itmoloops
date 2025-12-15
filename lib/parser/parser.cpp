@@ -285,7 +285,7 @@ int ConfigParser::GetBpm() const {
     return bpm_;
 }
 
-void ConfigParser::Parse() {
+bool ConfigParser::Parse() {
     std::ifstream file(name_);
 
     std::string line;
@@ -302,14 +302,21 @@ void ConfigParser::Parse() {
         else if (word == "instrument") {
             std::string name = reader.GetNextWord();
             std::string type = reader.GetNextWord();
-            ParseInstrument(file, name, type);
+            if (!ParseInstrument(file, name, type)) {
+                std::cerr << "something went wrong in parsing\n";
+                return 0;
+            }
         }
         else if (word == "pattern") {
             std::string name = reader.GetNextWord();
             reader.GetNextWord();
             int resolution = std::stoi(reader.GetNextWord());
-            ParsePattern(file, name, resolution);
+            if (!ParsePattern(file, name, resolution)) {
+                std::cerr << "something went wrong in parsing\n";
+                return 0;
+            }
         }
     }
     std::cout << "successfully parsed\n";
+    return 1;
 }

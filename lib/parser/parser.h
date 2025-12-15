@@ -61,5 +61,5 @@ public:
 
     int GetBpm() const;
 
-    void Parse();
+    bool Parse();
 };

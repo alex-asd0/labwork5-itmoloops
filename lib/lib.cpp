@@ -101,7 +101,9 @@ Generator::Generator(const std::string& config_file, const std::string& dest) {
 void Generator::Generate() {
     timeline_.clear();
     ConfigParser config(config_path_);
-    config.Parse();
+    if (!config.Parse()) {
+        return;
+    }
     bpm_ = config.GetBpm();
     patterns_ = config.GetPatterns();
     main_pattern_ = patterns_["main"];
