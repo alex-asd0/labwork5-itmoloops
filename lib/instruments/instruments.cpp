@@ -136,8 +136,8 @@ std::vector<float> Triangle::Render(
 
 
 float Sampler::MidiToFreq(int note) const {
-        return 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
-    }
+    return 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
+}
 
 void Sampler::LoadWav() {
     std::ifstream file(source_, std::ios::binary);

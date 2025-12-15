@@ -1,6 +1,6 @@
 #include "effects.h"
 
-#include <math.h>
+#include <cmath>
 #include <vector>
 
 Gain::Gain(float coef) 

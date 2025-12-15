@@ -1,13 +1,18 @@
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <fstream>
 #include <iostream>
 #include <vector>
 #include <unordered_map>
 #include <filesystem>
-#include <math.h>
+#include <utility>
+#include <cmath>
 
 #include "parser/parser.h"
 #include "pattern/pattern.h"
+#include "instruments/instruments.h"
+#include "note/note.h"
 
 class Generator {
 private:
