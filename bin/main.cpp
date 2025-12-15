@@ -9,8 +9,9 @@ int main(int argc, char** argv) {
         return 1;
     }
     std::string config = argv[1];
-    std::string file = argv[2];
+    std::string dest = argv[2];
 
-    ConfigParser parser(config);
+    Generator generator(config, dest);
+    generator.Generate();
     return 0;
 }

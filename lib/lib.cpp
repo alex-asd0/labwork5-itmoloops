@@ -9,7 +9,8 @@
 #include <algorithm>
 #include <exception>
 
-const float kPi = 3.14f;
+const float kPi = M_PI;
+
 class BaseEffect{
 public:
     virtual void Apply(const std::vector<float>& signal) const = 0;
@@ -220,6 +221,7 @@ private:
     }
 
     std::vector<float> sample_data_;
+    #pragma pack(push, 1)
     struct WavHeader {
         char riff[4];
         int32_t overall_size;
@@ -235,7 +237,7 @@ private:
         char data_chunk_header[4];
         int32_t data_size;
     };
-    
+    #pragma pack(pop)
     void LoadWav() {
         std::ifstream file(source_, std::ios::binary);
         if (!file.is_open()) {
@@ -712,7 +714,7 @@ public:
 
 class Generator {
 private:
-    const int kSampleRate_ = 44100;
+    const size_t kSampleRate_ = 44100;
     int bpm_;
     Pattern* main_pattern_;
 
@@ -744,7 +746,7 @@ private:
     void MergePatterns(const Pattern* pattern, long long offset_samples) {
         float samples_per_unit = 60.0f / bpm_ / pattern->GetResolution() * kSampleRate_;
 
-        std::vector<Note> notes = pattern->GetNotes();
+        const std::vector<Note>& notes = pattern->GetNotes();
         for (int i = 0; i < notes.size(); ++i) {
             Note note = notes[i];
             Event event;
@@ -759,19 +761,77 @@ private:
         std::vector<std::pair<int, const Pattern*>> requirements = pattern->GetRequirements();
         for (int i = 0; i < requirements.size(); ++i) {
             const Pattern* pat = requirements[i].second;
-            MergePatterns(pat, offset_samples + requirements[i].first);
+            MergePatterns(pat, offset_samples + requirements[i].first * samples_per_unit);
         }
+    }
+    std::string config_path_;
+    std::string destination_path_;
+
+    #pragma pack(push, 1)
+    struct WavHeader {
+        char riff[4] = {'R', 'I', 'F', 'F'};
+        int32_t overall_size;
+        char wave[4] = {'W', 'A', 'V', 'E'};
+        char fmt_chunk_marker[4] = {'f', 'm', 't', ' '};
+        int32_t length_of_fmt = 16;
+        int16_t format_type = 1;
+        int16_t channels = 1;
+        int32_t sample_rate;
+        int32_t byterate;
+        int16_t block_align;
+        int16_t bits_per_sample;
+        char data_chunk_header[4] = {'d', 'a', 't', 'a'};
+        int32_t data_size;
+    };
+    #pragma pack(pop)
+
+    void WriteWav(const std::string& path, const std::vector<float>& buffer) {
+        std::ofstream file(path, std::ios::binary);
+        if (!file.is_open()) {
+            std::cerr << "Failed to open output file: " << path << std::endl;
+            return;
+        }
+
+        WavHeader header;
+        header.sample_rate = kSampleRate_;
+        header.data_size = buffer.size() * sizeof(int16_t);
+        header.overall_size = header.data_size + 36;
+        header.byterate = header.sample_rate * 2;
+        header.bits_per_sample = 16;
+        header.block_align = header.channels * header.bits_per_sample / 8;
+
+        file.write(reinterpret_cast<const char*>(&header), sizeof(WavHeader));
+
+        for (float sample : buffer) {
+            float clamped = std::max(-1.0f, std::min(1.0f, sample));
+            
+            int16_t pcm = static_cast<int16_t>(clamped * 32767);
+            
+            file.write(reinterpret_cast<const char*>(&pcm), sizeof(int16_t));
+        }
+        
+        file.close();
     }
 public:
     Generator(const std::string& config_file, const std::string& dest) {
-        ConfigParser config(config_file);
+        if (!std::filesystem::exists(config_file)) {
+            std::cerr << "not existing config file\n";
+            return;
+        }
+        config_path_ = config_file;
+        destination_path_ = dest;
+
+        GenerateNotes();
+    }
+
+    void Generate() {
+        timeline_.clear();
+        ConfigParser config(config_path_);
         config.Parse();
         bpm_ = config.GetBpm();
         patterns_ = config.GetPatterns();
         main_pattern_ = patterns_["main"];
-    }
 
-    void Generate() {
         MergePatterns(main_pattern_, 0);
 
         std::sort(timeline_.begin(), timeline_.end(), [](const Event& lhs, const Event& rhs){
@@ -792,11 +852,17 @@ public:
                 event.frequency, event.duration, event.velocity, kSampleRate_
             );
 
-            for (size_t i = 0; i < audio.size(); ++i) {
-                if (event.start + i < buffer.size()) {
-                    buffer[event.start + i] += audio[i];
+            if (event.start + audio.size() > buffer.size()) {
+                buffer.resize(event.start + audio.size(), 0.0f);
+            }
+            
+            for (size_t j = 0; j < audio.size(); ++j) {
+                if (event.start + j < buffer.size()) {
+                    buffer[event.start + j] += audio[j];
                 }
             }
         }
+
+        WriteWav(destination_path_, buffer);
     }
 };
