@@ -5,12 +5,14 @@
 #include <unordered_map>
 #include <filesystem>
 #include <map>
+#include <math.h>
 #include <algorithm>
 #include <exception>
 
+const float kPi = 3.14f;
 class BaseEffect{
 public:
-    virtual void Apply() = 0;
+    virtual void Apply(const std::vector<float>& signal) const = 0;
 
     virtual ~BaseEffect() = default;
 };
@@ -23,7 +25,7 @@ public:
     :coef_(coef) 
     {}
 
-    virtual void Apply() override {
+    virtual void Apply(const std::vector<float>& signal) const override {
 
     }
 };
@@ -38,7 +40,7 @@ public:
     decay_(decay)
     {}
 
-    virtual void Apply() override {
+    virtual void Apply(const std::vector<float>& signal) const override {
 
     }
 };
@@ -53,7 +55,7 @@ public:
     depth_(depth) 
     {}
 
-    virtual void Apply() override {
+    virtual void Apply(const std::vector<float>& signal) const override {
 
     }
 };
@@ -62,7 +64,7 @@ class BaseInstrument {
 protected:
     float attack_;
     float release_;
-    std::vector<const BaseEffect*> effects_;
+    std::vector<BaseEffect*> effects_;
 public:
     BaseInstrument(float attack, float release)
     :attack_(attack),
@@ -70,30 +72,82 @@ public:
     {
     }
 
-    virtual void Generate() = 0;
+    virtual std::vector<float> Render(
+        float frequency, float duration_samples, float velocity,
+        float sampling_rate
+    ) const = 0;
+
+    void ApplyEffects(std::vector<float>& signal) const {
+        for (int i = 0; i < effects_.size(); ++i) {
+            effects_[i]->Apply(signal);
+        }
+    }
+
+    void ApplyAttackRelease(std::vector<float>& signal, float sampling_rate, float duration) const {
+        size_t attack = attack_ * sampling_rate;
+        size_t release = release_ * sampling_rate;
+        for (size_t sample = 0; sample < signal.size(); ++sample) {
+            float coef = 1.0f;
+            if (attack > 0 && sample < attack) {
+                coef = static_cast<float>(sample) / attack;
+            }
+            else if (release > 0 && sample > duration) {
+                long long samples_since_end = sample - duration;
+                coef = 0.0f;
+                if (samples_since_end > 0 && samples_since_end < release) {
+                    coef = 1.0f - static_cast<float>(samples_since_end) / release;
+                }
+            }
+            signal[sample] *= coef;
+        }
+    }
 
     virtual ~BaseInstrument() {
         for (int i = 0; i < effects_.size(); ++i) {
             delete effects_[i];
         }
     }
+    BaseInstrument(const BaseInstrument&) = delete;
+    BaseInstrument& operator=(const BaseInstrument&) = delete;
 
-    void AddEffect(const BaseEffect* effect) {
+    void AddEffect(BaseEffect* effect) {
         effects_.push_back(effect);
     }
 };
 
 class Square final: public BaseInstrument {
 private:
-    int duty_;
+    float duty_;
 public:
     Square(float attack, float release, int duty) 
     :BaseInstrument(attack, release),
-    duty_(duty)
+    duty_(duty / 100.0f)
     {}
 
-    virtual void Generate() override {
+    virtual std::vector<float> Render(
+        float frequency, float duration_samples, float velocity, 
+        float sampling_rate
+    ) const override {
 
+        std::vector<float> signal(duration_samples + release_ * sampling_rate);
+        float period = sampling_rate / frequency;
+        float phase = 0;
+        float phase_increment = (2 * kPi * frequency) / sampling_rate;
+        for (int i = 0; i < signal.size(); ++i) {
+
+            float val = -1.0f;
+            if (phase < 2 * duty_ * kPi) {
+                val = 1.0f;
+            }
+            signal[i] = val * velocity;
+            phase += phase_increment;
+            if (phase >= 2 * kPi) {
+                phase -= 2 * kPi;
+            }
+        }
+        ApplyAttackRelease(signal, sampling_rate, duration_samples);
+        ApplyEffects(signal);
+        return signal;
     }
 };
 
@@ -103,8 +157,24 @@ public:
     :BaseInstrument(attack, release)
     {}
 
-    virtual void Generate() override {
+    virtual std::vector<float> Render(
+        float frequency, float duration_samples, float velocity,
+        float sampling_rate
+    ) const override {
+        std::vector<float> signal(duration_samples + release_ * sampling_rate);
+        float phase = 0;
 
+        for (int i = 0; i < signal.size(); ++i) {
+            signal[i] = std::sin(phase) * velocity;
+
+            phase += (2 * kPi * frequency) / sampling_rate;
+            if (phase >= 2 * kPi) {
+                phase -= 2 * kPi;
+            }
+        }
+        ApplyAttackRelease(signal, sampling_rate, duration_samples);
+        ApplyEffects(signal);
+        return signal;
     }
 };
 
@@ -114,8 +184,27 @@ public:
     :BaseInstrument(attack, release)
     {}
 
-    virtual void Generate() override {
-
+    virtual std::vector<float> Render(
+        float frequency, float duration_samples, float velocity,
+        float sampling_rate
+    ) const override {
+        std::vector<float> signal(duration_samples + release_ * sampling_rate);
+        float phase = 0;
+        for (int i = 0; i < signal.size(); ++i) {
+            if (phase < kPi) {
+                signal[i] = -velocity + (2 * velocity / kPi) * phase;
+            }
+            else {
+                signal[i] = 3 * velocity - (2 * velocity / kPi) * phase;
+            }
+            phase += (2 * kPi * frequency) / sampling_rate;
+            if (phase >= 2 * kPi) {
+                phase -= 2 * kPi;
+            }
+        }
+        ApplyAttackRelease(signal, sampling_rate, duration_samples);
+        ApplyEffects(signal);
+        return signal;
     }
 };
 
@@ -125,6 +214,8 @@ private:
     int root_;
     int loop_start_;
     int loop_end_;
+
+    
 public:
     Sampler(
         float attack, float release,
@@ -142,7 +233,10 @@ public:
 
     }
 
-    virtual void Generate() override{
+    virtual std::vector<float> Render(
+        float frequency, float duration_samples, float velocity,
+        float sampling_rate
+    ) const override{
 
     }
 };
@@ -154,7 +248,7 @@ private:
     float start_;
     int duration_;
     int pitch_;
-    int velocity_;
+    float velocity_;
 public:
     Note(
         float start, BaseInstrument* intstrument, int pitch, 
@@ -164,26 +258,38 @@ public:
     instrument_(intstrument),
     pitch_(pitch),
     duration_(duration),
-    velocity_(velocity)
+    velocity_(velocity / 100.0f)
     {
     }
 
     ~Note() = default;
 
-    void Play() const {
-        std::vector<float> time;
-        // TODO: playing note
+    std::vector<float> Play(int bpm, int sampling_rate) const {
+        // float duration_samples = 60.0f / bpm / resol
+        // return instrument_->Render(pitch_, duration_ / )
+    }
+
+    int GetPitch() const {
+        return pitch_;
     }
 
     int GetStart() const {
         return start_;
+    }
+
+    int GetDuration() const {
+        return duration_;
+    }
+
+    BaseInstrument* GetInstrument() const {
+        return instrument_;
     }
 };
 
 class Pattern{
 private:
     int resolution_;
-    std::vector<const Pattern*> requirements_;
+    std::vector<std::pair<int, const Pattern*>> requirements_;
     std::vector<Note> notes_;
     std::string name_;
 
@@ -204,9 +310,29 @@ public:
     void AddNote(const Note& note) {
         notes_.push_back(note);
     }
+
+    // void ConnectPattern(const Pattern* pattern, long long offset) {
+    //     for (int i = 0; i < pattern->notes_.size(); ++i) {
+    //         Note note = pattern->notes_[i];
+    //         note.SetOffset(offset);
+    //         AddNote(note);
+    //     }
+    // }
+    std::vector<Note> GetNotes() const {
+        return notes_;
+    }
+
     void AddRequirement(const Pattern* pattern, int start) {
-        // TODO: set start unit (start+) for pattern
-        requirements_.push_back(pattern);
+        requirements_.push_back({start, pattern});
+        // ConnectPattern(pattern, start);
+    }
+
+    int GetResolution() const {
+        return resolution_;
+    }
+
+    std::vector<std::pair<int, const Pattern*>> GetRequirements() const {
+        return requirements_;
     }
 };
 
@@ -265,27 +391,13 @@ public:
 
 class ConfigParser final {
 private:
-    const size_t kMaxLineLength = 512;
     std::string name_;
     std::unordered_map<std::string, Pattern*> patterns_;
     std::unordered_map<std::string, BaseInstrument*> instruments_;
     
     int bpm_;
 
-    std::vector<float> notes;
-    void GenerateNotes() {
-        float base_note = 16.351601;
-        notes.push_back(base_note);
-        float coef = 1.05946309;
-        for (int i = 1; i < 12; ++i) {
-            notes.push_back(notes[i - 1] * coef);
-        }
-        for (int i = 12; i < 12 * 9; ++i) {
-            notes.push_back(notes[i - 12] * 2);
-        }
-    }
-
-    float PitchToValue(const std::string& pitch) {
+    float PitchToInex(const std::string& pitch) {
         int note_index = 0;
         
         if (pitch[0] < 'C') {
@@ -356,7 +468,6 @@ private:
         std::vector<BaseEffect*> effects;
 
         std::string buff;
-        buff.reserve(kMaxLineLength);
         while (std::getline(file, buff)) {
             LineReader line(buff, ' ');
             std::string word = line.GetNextWord();
@@ -380,7 +491,7 @@ private:
                 release = std::stof(val);
             }
             else if (param == "root") {
-                root = PitchToValue(val);
+                root = PitchToInex(val);
             }
             else if (param == "sample") {
                 path = val;
@@ -436,7 +547,6 @@ private:
         patterns_[name] = pattern;
 
         std::string line;
-        line.reserve(kMaxLineLength);
         while (std::getline(file, line)) {
             LineReader reader(line);
             std::string word = reader.GetNextWord();
@@ -456,7 +566,7 @@ private:
             else {
                 BaseInstrument* instrument = instruments_[word];
                 word = reader.GetNextWord();
-                int pitch = PitchToValue(reader.GetNextWord());
+                int pitch = PitchToInex(reader.GetNextWord());
                 int duration = std::stoi(reader.GetNextWord());
                 int velocity = std::stoi(reader.GetNextWord());
                 pattern->AddNote(Note(unit, instrument, pitch, duration, velocity));
@@ -482,6 +592,14 @@ public:
     }
 
     ConfigParser(const ConfigParser& other) = delete;
+
+    std::unordered_map<std::string, Pattern*> GetPatterns() const {
+        return patterns_;
+    }
+
+    int GetBpm() const {
+        return bpm_;
+    }
 
     ConfigParser& operator=(const ConfigParser& other) = delete;
 
@@ -514,11 +632,93 @@ public:
     }
 };
 
-class Generator{
+class Generator {
 private:
-    
+    const int kSampleRate_ = 44100;
+    int bpm_;
+    Pattern* main_pattern_;
+
+    std::vector<float> notes_frequency_;
+    void GenerateNotes() {
+        float base_note = 16.351601;
+        notes_frequency_.push_back(base_note);
+        float coef = 1.05946309;
+        for (int i = 1; i < 12; ++i) {
+            notes_frequency_.push_back(notes_frequency_[i - 1] * coef);
+        }
+        for (int i = 12; i < 12 * 9; ++i) {
+            notes_frequency_.push_back(notes_frequency_[i - 12] * 2);
+        }
+    }
+
+    float PitchToFrequency(int pitch) {
+        return notes_frequency_[pitch];
+    }
+    struct Event {
+        long long start;
+        long long duration;
+        float frequency;
+        float velocity;
+        BaseInstrument* instrument;
+    };
+    std::vector<Event> timeline_;
+    std::unordered_map<std::string, Pattern*> patterns_;
+    void MergePatterns(const Pattern* pattern, long long offset_samples) {
+        float samples_per_unit = 60.0f / bpm_ / pattern->GetResolution() * kSampleRate_;
+
+        std::vector<Note> notes = pattern->GetNotes();
+        for (int i = 0; i < notes.size(); ++i) {
+            Note note = notes[i];
+            Event event;
+            event.start = note.GetStart() * samples_per_unit + offset_samples;
+            event.duration = note.GetDuration() * samples_per_unit;
+            event.frequency = PitchToFrequency(note.GetPitch());
+            event.instrument = note.GetInstrument();
+            
+            timeline_.push_back(event);
+        }
+
+        std::vector<std::pair<int, const Pattern*>> requirements = pattern->GetRequirements();
+        for (int i = 0; i < requirements.size(); ++i) {
+            const Pattern* pat = requirements[i].second;
+            MergePatterns(pat, offset_samples + requirements[i].first);
+        }
+    }
 public:
     Generator(const std::string& config_file, const std::string& dest) {
         ConfigParser config(config_file);
+        config.Parse();
+        bpm_ = config.GetBpm();
+        patterns_ = config.GetPatterns();
+        main_pattern_ = patterns_["main"];
+    }
+
+    void Generate() {
+        MergePatterns(main_pattern_, 0);
+
+        std::sort(timeline_.begin(), timeline_.end(), [](const Event& lhs, const Event& rhs){
+            return lhs.start <= rhs.start;
+        });
+
+        long long track_duration = 0;
+        for (int i = 0; i < timeline_.size(); ++i) {
+            track_duration = std::max(track_duration, timeline_[i].start + timeline_[i].duration);
+        }
+        
+        std::vector<float> buffer(track_duration);
+        for (int i = 0; i < timeline_.size(); ++i) {
+            Event event = timeline_[i];
+
+            float duration_sec = (float)event.duration / kSampleRate_;
+            std::vector<float> audio = event.instrument->Render(
+                event.frequency, event.duration, event.velocity, kSampleRate_
+            );
+
+            for (size_t i = 0; i < audio.size(); ++i) {
+                if (event.start + i < buffer.size()) {
+                    buffer[event.start + i] += audio[i];
+                }
+            }
+        }
     }
 };
