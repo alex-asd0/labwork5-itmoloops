@@ -15,7 +15,7 @@
 class Generator {
 private:
     const size_t kSampleRate_ = 44100;
-    const int kDepth = 16;
+    const int kDepth_ = 16;
 
     int bpm_;
     Pattern* main_pattern_;

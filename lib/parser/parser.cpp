@@ -6,6 +6,7 @@
 #include <iostream>
 #include <math.h>
 #include <utility>
+#include <unordered_map>
 
 #include "../effects/effects.h"
 #include "../instruments/instruments.h"

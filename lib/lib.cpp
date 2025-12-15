@@ -64,7 +64,7 @@ void Generator::WriteWavHeader(std::ofstream& file, const std::vector<float>& bu
     header.data_size = buffer.size() * sizeof(int16_t);
     header.overall_size = header.data_size + 36;
     header.byterate = header.sample_rate * 2;
-    header.bits_per_sample = kDepth;
+    header.bits_per_sample = kDepth_;
     header.block_align = header.channels * header.bits_per_sample / 8;
 
     file.write(reinterpret_cast<const char*>(&header), sizeof(WavHeader));
