@@ -3,6 +3,13 @@
 #include <filesystem>
 #include <string>
 #include <iostream>
+#include <math.h>
+#include <utility>
+
+#include "../effects/effects.h"
+#include "../instruments/instruments.h"
+#include "../note/note.h"
+#include "../pattern/pattern.h"
 
 #include "parser.h"
 
