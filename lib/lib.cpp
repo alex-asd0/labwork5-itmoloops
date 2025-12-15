@@ -91,10 +91,10 @@ public:
             if (attack > 0 && sample < attack) {
                 coef = static_cast<float>(sample) / attack;
             }
-            else if (release > 0 && sample > duration) {
+            else if (sample > duration) {
                 long long samples_since_end = sample - duration;
                 coef = 0.0f;
-                if (samples_since_end > 0 && samples_since_end < release) {
+                if (release > 0 && samples_since_end > 0 && samples_since_end < release) {
                     coef = 1.0f - static_cast<float>(samples_since_end) / release;
                 }
             }
@@ -211,11 +211,62 @@ public:
 class Sampler final: public BaseInstrument {
 private:
     std::string source_;
-    int root_;
+    float root_;
     int loop_start_;
     int loop_end_;
 
+    float MidiToFreq(int note) const {
+        return 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
+    }
+
+    std::vector<float> sample_data_;
+    struct WavHeader {
+        char riff[4];
+        int32_t overall_size;
+        char wave[4];
+        char fmt_chunk_marker[4];
+        int32_t length_of_fmt;
+        int16_t format_type;
+        int16_t channels;
+        int32_t sample_rate;
+        int32_t byterate;
+        int16_t block_align;
+        int16_t bits_per_sample;
+        char data_chunk_header[4];
+        int32_t data_size;
+    };
     
+    void LoadWav() {
+        std::ifstream file(source_, std::ios::binary);
+        if (!file.is_open()) {
+            std::cerr << "can't open file " << source_ << '\n';
+            return;
+        }
+        WavHeader header;
+        file.read(reinterpret_cast<char*>(&header), sizeof(header));
+        if (header.bits_per_sample != 16) {
+            std::cerr << "support only 16-bit Wav " << source_ << '\n';
+            return;
+        }
+        if (header.sample_rate != 44100) {
+            std::cerr << "support only 44100 Hz wavs " << source_ << '\n';
+            return;
+        }
+        if (header.channels != 1) {
+            std::cerr << "support only 1 channel " << source_ << '\n';
+            return;
+        }
+
+        int samples_count = header.data_size / (header.bits_per_sample / 8);
+        sample_data_.resize(samples_count);
+        std::vector<int16_t> buffer(samples_count);
+        file.read(reinterpret_cast<char*>(buffer.data()), buffer.size() * sizeof(buffer[0]));
+
+        for (int i = 0; i < buffer.size(); ++i) {
+            sample_data_[i] = buffer[i] / 32768.0f;
+        }
+        file.close();
+    }
 public:
     Sampler(
         float attack, float release,
@@ -226,18 +277,45 @@ public:
     ) 
     :BaseInstrument(attack, release),
     source_(path),
-    root_(root),
+    root_(MidiToFreq(root)),
     loop_start_(loop_start),
     loop_end_(loop_end)
     {
-
+        LoadWav();
     }
 
     virtual std::vector<float> Render(
         float frequency, float duration_samples, float velocity,
         float sampling_rate
     ) const override{
+        std::vector<float> signal(duration_samples + release_ * sampling_rate);
+        float rate = frequency / root_;
 
+        bool looping = (loop_end_ > loop_start_);
+        double current = 0.0;
+        for (int i = 0; i < signal.size(); ++i) {
+            int index = current;
+            if (index + 1 >= sample_data_.size()) {
+                break;
+            }
+            float dist_to_index = current - static_cast<float>(index);
+            float sample1 = sample_data_[index];
+            float sample2 = sample_data_[index + 1];
+
+            float val = sample1 + dist_to_index * (sample2 - sample1);
+            signal[i] = val * velocity;
+
+            current += rate;
+            if (looping) {
+                if (current >= loop_end_) {
+                    current = loop_start_ + current - loop_end_;
+                }
+            }
+        }
+        ApplyAttackRelease(signal, sampling_rate, duration_samples);
+        ApplyEffects(signal);
+        
+        return signal;
     }
 };
 
