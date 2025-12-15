@@ -32,20 +32,12 @@ public:
         notes_.push_back(note);
     }
 
-    // void ConnectPattern(const Pattern* pattern, long long offset) {
-    //     for (int i = 0; i < pattern->notes_.size(); ++i) {
-    //         Note note = pattern->notes_[i];
-    //         note.SetOffset(offset);
-    //         AddNote(note);
-    //     }
-    // }
     std::vector<Note> GetNotes() const {
         return notes_;
     }
 
     void AddRequirement(const Pattern* pattern, int start) {
         requirements_.push_back({start, pattern});
-        // ConnectPattern(pattern, start);
     }
 
     int GetResolution() const {

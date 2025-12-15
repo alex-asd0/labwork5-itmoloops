@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <utility>
 #include <cmath>
+#include <math.h>
 
 #include "parser/parser.h"
 #include "pattern/pattern.h"

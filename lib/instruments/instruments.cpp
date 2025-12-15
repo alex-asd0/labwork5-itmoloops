@@ -1,6 +1,9 @@
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <string>
 #include <math.h>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 
