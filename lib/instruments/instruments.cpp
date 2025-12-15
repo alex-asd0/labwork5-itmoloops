@@ -10,6 +10,15 @@
 #include "../effects/effects.h"
 #include "instruments.h"
 
+namespace {
+float kBaseNoteFreq = 440.0f;
+int kBaseNoteIndex = 57;
+float kNotesPerOctave = 12.0f;
+} // namesapce
+
+float PitchIndexToFrequency(int note) {
+    return kBaseNoteFreq * std::pow(2.0f, (note - kBaseNoteIndex) / kNotesPerOctave);
+}
 
 BaseInstrument::BaseInstrument(float attack, float release)
     :attack_(attack),
@@ -138,10 +147,6 @@ std::vector<float> Triangle::Render(
 }
 
 
-float Sampler::MidiToFreq(int note) const {
-    return 440.0f * std::pow(2.0f, (note - 69) / 12.0f);
-}
-
 void Sampler::LoadWav() {
     std::ifstream file(source_, std::ios::binary);
     if (!file.is_open()) {
@@ -183,7 +188,7 @@ Sampler::Sampler(
 ) 
 :BaseInstrument(attack, release),
 source_(path),
-root_(MidiToFreq(root)),
+root_(PitchIndexToFrequency(root)),
 loop_start_(loop_start),
 loop_end_(loop_end)
 {

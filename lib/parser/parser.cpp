@@ -68,7 +68,7 @@ std::string LineReader::GetProccessedLine() const {
     return line_;
 }
 
-float ConfigParser::PitchToInex(const std::string& pitch) {
+int ConfigParser::PitchToIndex(const std::string& pitch) {
     int note_index = 0;
     
     if (pitch[0] < 'C') {
@@ -167,7 +167,7 @@ bool ConfigParser::ParseInstrument(
             release = std::stof(val);
         }
         else if (param == "root") {
-            root = PitchToInex(val);
+            root = PitchToIndex(val);
         }
         else if (param == "sample") {
             path = val;
@@ -251,7 +251,7 @@ bool ConfigParser::ParsePattern(
                 return false; 
             }
 
-            int pitch = PitchToInex(reader.GetNextWord());
+            int pitch = PitchToIndex(reader.GetNextWord());
             int duration = std::stoi(reader.GetNextWord());
 
             int velocity = std::stoi(reader.GetNextWord());

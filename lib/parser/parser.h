@@ -33,7 +33,7 @@ private:
     
     int bpm_;
 
-    float PitchToInex(const std::string& pitch);
+    int PitchToIndex(const std::string& pitch);
 
     bool ParseEffect(LineReader& reader, std::vector<BaseEffect*>& effects);
 
@@ -55,11 +55,11 @@ public:
 
     ConfigParser(const ConfigParser& other) = delete;
 
+    ConfigParser& operator=(const ConfigParser& other) = delete;
+
     std::unordered_map<std::string, Pattern*> GetPatterns() const;
 
     int GetBpm() const;
-
-    ConfigParser& operator=(const ConfigParser& other) = delete;
 
     void Parse();
 };

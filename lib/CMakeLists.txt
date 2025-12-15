@@ -10,5 +10,4 @@ add_library(itmoloops_lib lib.cpp)
 target_include_directories(itmoloops_lib PUBLIC .)
 
 
-target_link_libraries(itmoloops_lib PRIVATE pattern)
-target_link_libraries(itmoloops_lib PRIVATE parser)
+target_link_libraries(itmoloops_lib PRIVATE pattern parser)

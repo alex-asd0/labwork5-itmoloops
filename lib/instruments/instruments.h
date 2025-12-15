@@ -69,8 +69,6 @@ private:
     int loop_start_;
     int loop_end_;
 
-    float MidiToFreq(int note) const;
-
     std::vector<float> sample_data_;
     #pragma pack(push, 1)
     struct WavHeader {
