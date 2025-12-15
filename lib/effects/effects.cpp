@@ -1,7 +1,7 @@
 #include "effects.h"
 
-#include <cstddef>
 #include <cmath>
+#include <cstddef>
 #include <math.h>
 #include <vector>
 

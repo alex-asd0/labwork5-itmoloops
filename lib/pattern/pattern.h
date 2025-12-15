@@ -1,9 +1,9 @@
 #pragma once
 
 #include <algorithm>
-#include <vector>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../note/note.h"
 

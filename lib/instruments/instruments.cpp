@@ -1,11 +1,11 @@
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
-#include <string>
-#include <math.h>
-#include <cmath>
 #include <fstream>
 #include <iostream>
+#include <math.h>
+#include <string>
+#include <vector>
 
 #include "../effects/effects.h"
 #include "instruments.h"

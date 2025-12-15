@@ -1,15 +1,15 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <string>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <vector>
-#include <unordered_map>
-#include <filesystem>
-#include <utility>
-#include <cmath>
 #include <math.h>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "parser/parser.h"
 #include "pattern/pattern.h"

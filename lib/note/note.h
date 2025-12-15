@@ -1,9 +1,9 @@
 #pragma once
 
+#include <vector>
+
 #include "../instruments/instruments.h"
 #include "../effects/effects.h"
-
-#include <vector>
 
 class Note {
 private:
