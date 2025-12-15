@@ -13,7 +13,7 @@ const float kPi = M_PI;
 
 class BaseEffect{
 public:
-    virtual void Apply(const std::vector<float>& signal) const = 0;
+    virtual void Apply(std::vector<float>& signal, long long sample_rate) const = 0;
 
     virtual ~BaseEffect() = default;
 };
@@ -26,8 +26,10 @@ public:
     :coef_(coef) 
     {}
 
-    virtual void Apply(const std::vector<float>& signal) const override {
-
+    virtual void Apply(std::vector<float>& signal, long long sample_rate) const override {
+        for (int t = 0; t < signal.size(); ++t) {
+            signal[t] *= coef_;
+        }
     }
 };
 
@@ -41,8 +43,11 @@ public:
     decay_(decay)
     {}
 
-    virtual void Apply(const std::vector<float>& signal) const override {
-
+    virtual void Apply(std::vector<float>& signal, long long sample_rate) const override {
+        float delay_sample = delay_ * sample_rate;
+        for (size_t t = signal.size() - 1; t >= delay_sample; --t) {
+            signal[t] += decay_ * signal[t - delay_sample];
+        }
     }
 };
 
@@ -56,8 +61,10 @@ public:
     depth_(depth) 
     {}
 
-    virtual void Apply(const std::vector<float>& signal) const override {
-
+    virtual void Apply(std::vector<float>& signal, long long sample_rate) const override {
+        for (size_t t = 0; t < signal.size(); ++t) {
+            signal[t] *= 1 - depth_ + depth_ * std::sin(2 * kPi * freq_ * t);
+        }
     }
 };
 
@@ -78,9 +85,9 @@ public:
         float sampling_rate
     ) const = 0;
 
-    void ApplyEffects(std::vector<float>& signal) const {
+    void ApplyEffects(std::vector<float>& signal, long long sample_rate) const {
         for (int i = 0; i < effects_.size(); ++i) {
-            effects_[i]->Apply(signal);
+            effects_[i]->Apply(signal, sample_rate);
         }
     }
 
@@ -92,7 +99,7 @@ public:
             if (attack > 0 && sample < attack) {
                 coef = static_cast<float>(sample) / attack;
             }
-            else if (sample > duration) {
+            else if (sample >= duration) {
                 long long samples_since_end = sample - duration;
                 coef = 0.0f;
                 if (release > 0 && samples_since_end > 0 && samples_since_end < release) {
@@ -147,7 +154,7 @@ public:
             }
         }
         ApplyAttackRelease(signal, sampling_rate, duration_samples);
-        ApplyEffects(signal);
+        ApplyEffects(signal, sampling_rate);
         return signal;
     }
 };
@@ -174,7 +181,7 @@ public:
             }
         }
         ApplyAttackRelease(signal, sampling_rate, duration_samples);
-        ApplyEffects(signal);
+        ApplyEffects(signal, sampling_rate);
         return signal;
     }
 };
@@ -204,7 +211,7 @@ public:
             }
         }
         ApplyAttackRelease(signal, sampling_rate, duration_samples);
-        ApplyEffects(signal);
+        ApplyEffects(signal, sampling_rate);
         return signal;
     }
 };
@@ -315,7 +322,7 @@ public:
             }
         }
         ApplyAttackRelease(signal, sampling_rate, duration_samples);
-        ApplyEffects(signal);
+        ApplyEffects(signal, sampling_rate);
         
         return signal;
     }
