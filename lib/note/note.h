@@ -20,17 +20,12 @@ public:
     : start_(start),
     instrument_(intstrument),
     pitch_(pitch),
-    duration_(duration),
-    velocity_(velocity / 100.0f)
+    duration_(duration)
     {
+        velocity_ = static_cast<float>(velocity) / 100.0f;
     }
 
     ~Note() = default;
-
-    std::vector<float> Play(int bpm, int sampling_rate) const {
-        // float duration_samples = 60.0f / bpm / resol
-        // return instrument_->Render(pitch_, duration_ / )
-    }
 
     int GetPitch() const {
         return pitch_;
@@ -42,6 +37,10 @@ public:
 
     int GetDuration() const {
         return duration_;
+    }
+
+    float GetVelocity() const {
+        return velocity_;
     }
 
     BaseInstrument* GetInstrument() const {

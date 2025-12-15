@@ -16,11 +16,13 @@ private:
     char delim_;
     int pos_;
 
-    bool IsHashtagNote(int pos);
+    bool IsHashtagNote(const std::string& line, int pos);
 public:
     LineReader(const std::string& line, char delim=' ');
 
     std::string GetNextWord(char delim='\0');
+
+    std::string GetProccessedLine() const;
 };
 
 class ConfigParser final {

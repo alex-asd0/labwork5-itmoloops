@@ -2,15 +2,16 @@
 #include <fstream>
 #include <filesystem>
 #include <string>
+#include <iostream>
 
 #include "parser.h"
 
 
-bool LineReader::IsHashtagNote(int pos) {
-    return (pos > 0 && pos < line_.length() - 1 && 'A' <= line_[pos - 1] 
-    && line_[pos - 1] <= 'G' && line_[pos - 1] != 'E' 
-    && line_[pos - 1] != 'B' && '0' <= line_[pos + 1] 
-    && line_[pos + 1] <= '8');
+bool LineReader::IsHashtagNote(const std::string& line, int pos) {
+    return (pos > 0 && pos < line.length() - 1 && 'A' <= line[pos - 1] 
+    && line[pos - 1] <= 'G' && line[pos - 1] != 'E' 
+    && line[pos - 1] != 'B' && '0' <= line[pos + 1] 
+    && line[pos + 1] <= '8');
 }
 
 LineReader::LineReader(const std::string& line, char delim)
@@ -20,18 +21,21 @@ LineReader::LineReader(const std::string& line, char delim)
     int end = line.find_last_not_of(' ') + 1;
     int hash_pos = line.find_first_of('#');
     if (hash_pos != std::string::npos) {
-        if (IsHashtagNote(hash_pos)) {
+        if (IsHashtagNote(line, hash_pos)) {
+
             hash_pos = line.find_first_of('#', hash_pos + 1);
         }
     }
     else {
         hash_pos = end;
     }
-    end = std::min(end, hash_pos);
-    if (end < pos_) {
+    if (hash_pos != std::string::npos) {
+        end = std::min(end, hash_pos);
+    }
+    if (end < pos_ || pos_ == std::string::npos) {
         line_ = "";
     } else {
-        line_ = line.substr(pos_, end - pos_);
+        line_ = line.substr(pos_);
     }
     pos_ = 0;
 }
@@ -52,6 +56,9 @@ std::string LineReader::GetNextWord(char delim) {
     return line_.substr(old_pos, pos_ - old_pos);
 }
 
+std::string LineReader::GetProccessedLine() const {
+    return line_;
+}
 
 float ConfigParser::PitchToInex(const std::string& pitch) {
     int note_index = 0;
@@ -116,8 +123,8 @@ void ConfigParser::SetEffects(
 bool ConfigParser::ParseInstrument(
     std::ifstream& file, const std::string& name, const std::string& type
 ) {
-    float attack = -1;
-    float release = -1;
+    float attack = 0;
+    float release = 0;
     int root = -1;
     std::string path;
     int loop_first = -1;
@@ -128,6 +135,9 @@ bool ConfigParser::ParseInstrument(
     std::string buff;
     while (std::getline(file, buff)) {
         LineReader line(buff, ' ');
+        if (line.GetProccessedLine().empty()) {
+            continue;
+        }
         std::string word = line.GetNextWord();
         if (word == "end") {
             break;
@@ -165,6 +175,7 @@ bool ConfigParser::ParseInstrument(
     }
 
     if (attack < 0 || release < 0) {
+        std::cerr << "incorrect attack or release\n";
         return false;
     }
     if (type == "sampler") {
@@ -207,12 +218,15 @@ bool ConfigParser::ParsePattern(
     std::string line;
     while (std::getline(file, line)) {
         LineReader reader(line);
+        if (reader.GetProccessedLine().empty()) {
+            continue;
+        }
         std::string word = reader.GetNextWord();
         if (word == "end") {
             break;
         }
         int unit = std::stoi(word);
-        
+
         word = reader.GetNextWord();
         if (word[0] == '@') {
             std::string other_pattern = word.substr(1);
@@ -223,9 +237,15 @@ bool ConfigParser::ParsePattern(
         }
         else {
             BaseInstrument* instrument = instruments_[word];
-            word = reader.GetNextWord();
+            if (!instrument) {
+
+                std::cerr << "not existing instrument " << word << " line " << line << '\n';
+                return false; 
+            }
+
             int pitch = PitchToInex(reader.GetNextWord());
             int duration = std::stoi(reader.GetNextWord());
+
             int velocity = std::stoi(reader.GetNextWord());
             pattern->AddNote(Note(unit, instrument, pitch, duration, velocity));
         }
@@ -282,4 +302,5 @@ void ConfigParser::Parse() {
             ParsePattern(file, name, resolution);
         }
     }
+    std::cout << "successfully parsed\n";
 }

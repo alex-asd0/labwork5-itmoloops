@@ -51,6 +51,7 @@ private:
             event.duration = note.GetDuration() * samples_per_unit;
             event.frequency = PitchToFrequency(note.GetPitch());
             event.instrument = note.GetInstrument();
+            event.velocity = note.GetVelocity();
             
             timeline_.push_back(event);
         }
@@ -132,19 +133,21 @@ public:
         MergePatterns(main_pattern_, 0);
 
         std::sort(timeline_.begin(), timeline_.end(), [](const Event& lhs, const Event& rhs){
-            return lhs.start <= rhs.start;
+            return lhs.start < rhs.start;
         });
 
         long long track_duration = 0;
         for (int i = 0; i < timeline_.size(); ++i) {
             track_duration = std::max(track_duration, timeline_[i].start + timeline_[i].duration);
         }
+
         
-        std::vector<float> buffer(track_duration);
+        std::vector<float> buffer(track_duration, 0.0f);
         for (int i = 0; i < timeline_.size(); ++i) {
             Event event = timeline_[i];
 
             float duration_sec = (float)event.duration / kSampleRate_;
+
             std::vector<float> audio = event.instrument->Render(
                 event.frequency, event.duration, event.velocity, kSampleRate_
             );

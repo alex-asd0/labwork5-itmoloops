@@ -45,6 +45,7 @@ BaseInstrument::~BaseInstrument() {
         delete effects_[i];
     }
 }
+
 void BaseInstrument::AddEffect(BaseEffect* effect) {
     effects_.push_back(effect);
 }
@@ -59,7 +60,6 @@ std::vector<float> Square::Render(
     float frequency, float duration_samples, float velocity, 
     float sampling_rate
 ) const {
-
     std::vector<float> signal(duration_samples + release_ * sampling_rate);
     float period = sampling_rate / frequency;
     float phase = 0;
@@ -195,7 +195,8 @@ std::vector<float> Sampler::Render(
     float rate = frequency / root_;
 
     bool looping = (loop_end_ > loop_start_);
-    double current = 0.0;
+    double current = 0.0f;
+
     for (int i = 0; i < signal.size(); ++i) {
         int index = current;
         if (index + 1 >= sample_data_.size()) {
