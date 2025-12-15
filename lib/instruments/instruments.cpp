@@ -11,9 +11,9 @@
 #include "instruments.h"
 
 namespace {
-float kBaseNoteFreq = 440.0f;
-int kBaseNoteIndex = 57;
-float kNotesPerOctave = 12.0f;
+const float kBaseNoteFreq = 440.0f;
+const int kBaseNoteIndex = 57;
+const float kNotesPerOctave = 12.0f;
 } // namesapce
 
 float PitchIndexToFrequency(int note) {
