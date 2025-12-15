@@ -1,7 +1,7 @@
 #include <iostream>
 #include <string>
 
-#include "../lib/lib.cpp"
+#include "../lib/lib.h"
 
 int main(int argc, char** argv) {
     if (argc < 3) {
